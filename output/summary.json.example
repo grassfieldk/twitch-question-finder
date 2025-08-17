@@ -1,0 +1,32 @@
+[
+  {
+    "id": "3e3f05",
+    "questionEn": "What is your nationality?",
+    "questionJp": "国籍はなんですか？",
+    "count": 0
+  },
+  {
+    "id": "f96484",
+    "questionEn": "What languages can you speak?",
+    "questionJp": "何語を話せますか？",
+    "count": 0
+  },
+  {
+    "id": "1eb89e",
+    "questionEn": "Where do you live?",
+    "questionJp": "どこに住んでいますか？",
+    "count": 0
+  },
+  {
+    "id": "b359fd",
+    "questionEn": "What is your favorite anime?",
+    "questionJp": "好きなアニメはなんですか？",
+    "count": 0
+  },
+  {
+    "id": "1fac3f",
+    "questionEn": "Who is your favorite artist?",
+    "questionJp": "好きなアーティストはなんですか？",
+    "count": 0
+  }
+]

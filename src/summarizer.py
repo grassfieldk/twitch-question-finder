@@ -3,7 +3,6 @@ import json
 import argparse
 import secrets
 import time
-from collections import Counter
 from datetime import datetime, timedelta
 import google.generativeai as genai
 from dotenv import load_dotenv
@@ -26,26 +25,20 @@ def generate_random_id():
 
 def is_general_question(question):
     """
-    Use Gemini AI to determine if a question is general and has a fixed answer
-
-    Args:
-        question (str): The question to analyze
-
-    Returns:
-        bool: True if the question is general, False otherwise
+    Use Gemini to determine if a question is general and has a fixed answer
     """
     prompt = f"""
-以下の質問を分析してください：
+以下の質問を分析してください:
 質問: "{question}"
 
-この質問が以下の条件を満たすかどうかを判定してください：
+この質問が以下の条件を満たすかどうかを判定してください:
 1. 一般的な質問である（個人的な基本情報について聞いている）
 2. 回答がある程度固定される質問である
 3. FAQ（よくある質問）として適している
 
 判定結果を "YES" または "NO" の一言で答えてください。
 
-例：
+例:
 - "Are you Japanese?" → YES（国籍に関する一般的な質問）
 - "What are you eating?" → NO（その時々で変わる質問）
 - "好きなアニメは？" → YES（個人の基本的な好みに関する質問）
@@ -69,39 +62,46 @@ def is_general_question(question):
 
 def group_question(question, existing_groups):
     """
-    Use Gemini AI to group a question with existing groups or create a new one
-
-    Args:
-        question (str): The question to group
-        existing_groups (list): List of existing question groups
-
-    Returns:
-        dict: The grouped question with English and Japanese versions
+    Use Gemini to group a question with existing groups or create a new one
     """
+    # Create a simplified list of existing questions for AI to compare
+    existing_questions_list = []
+    for group in existing_groups:
+        en_part = group.get('questionEn', '')
+        jp_part = group.get('questionJp', '')
+        combined = f"{en_part} / {jp_part}".strip(' /')
+        existing_questions_list.append(f"{group['id']}: {combined}")
+
+    existing_questions_str = "\n".join(existing_questions_list)
 
     prompt = f"""
-以下の質問を分析し、既存の質問グループと同じ意図かどうかを判定してください：
+以下の質問を既存の質問グループと比較して、同じ意味の質問があるかどうかを判定してください。
 
 新しい質問: "{question}"
 
 既存の質問グループ:
-{chr(10).join([f"ID:{group['id']}: {group['questionEn']}" for group in existing_groups]) if existing_groups else "（既存の質問はありません）"}
+{existing_questions_str}
 
-判定ルール：
-1. 言い回しや言語が違うだけで同じ内容の質問は同一とみなす
-2. 質問内容が異なっても、同じ回答を引き出す質問は同一とみなす
-   例：「日本人ですか？」「アメリカ人ですか？」→ どちらも国籍について聞いている
+判定基準:
+1. 言語が違うだけで同じ内容の質問（例: 「日本人ですか？」と「Are you Japanese?」）
+2. 言い回しが違うだけで同じ内容の質問（例: 「国籍は？」と「What is your nationality?」）
+3. 質問内容は異なるが同様の回答を引き出す質問（例: 「日本人ですか？」と「アメリカ人ですか？」→どちらも一般化すると「国籍はどこですか？」）
 
-回答形式：
-- 既存の質問と同じ意図の場合：その質問のIDをそのまま返す（例：「a1b2c3」）
-- 新しい質問の場合：以下のJSON形式で返す
+回答形式:
+- 既存グループと同じ場合: グループID（例: "a1b2c3"）
+- 新しいグループの場合: 以下のJSON形式で一般化された質問文を作成（必ず英語、日本語両方の質問文を作成すること）
+  一般化された質問文: 一般的な言い回しにした文（例: 「国籍は？」なら "What is your nationality?" と「国籍はなんですか？」を生成）
 
 ```json
 {{
-  "questionEn": "英語での一般化された質問文",
-  "questionJp": "日本語での一般化された質問文"
+  "questionEn": "一般化された英語の質問文",
+  "questionJp": "一般化された日本語の質問文"
 }}
 ```
+
+例:
+- 「日本人ですか？」「アメリカ人ですか？」→ {{"questionEn": "What is your nationality?", "questionJp": "国籍はなんですか？"}}
+- 「好きなアニメは？」「What anime do you like?」→ {{"questionEn": "What is your favorite anime?", "questionJp": "好きなアニメはなんですか？"}}
 
 回答:
 """
@@ -112,17 +112,10 @@ def group_question(question, existing_groups):
         result = response.text.strip()
 
         # Check if it matches an existing question by ID
-        result_stripped = result.strip()
-        # Check if result looks like a 6-character hex ID
-        if len(result_stripped) == 6 and all(c in '0123456789abcdef' for c in result_stripped.lower()):
+        if len(result) == 6 and all(c in '0123456789abcdef' for c in result.lower()):
             for group in existing_groups:
-                if group.get('id') == result_stripped.lower():
+                if group.get('id') == result.lower():
                     return group
-
-        # Check if it matches an existing question by text (fallback)
-        for group in existing_groups:
-            if group['questionEn'].lower() in result.lower():
-                return group
 
         # Try to parse as JSON for new question
         try:
@@ -135,47 +128,29 @@ def group_question(question, existing_groups):
                 json_str = result
 
             parsed = json.loads(json_str)
+
             # Generate unique random ID
             new_id = generate_random_id()
-            # Ensure ID is unique
             existing_ids = {group.get('id') for group in existing_groups}
             while new_id in existing_ids:
                 new_id = generate_random_id()
 
             return {
                 "id": new_id,
-                "questionEn": parsed.get("questionEn", question),
+                "questionEn": parsed.get("questionEn", ""),
                 "questionJp": parsed.get("questionJp", ""),
                 "count": 0
             }
-        except Exception:
-            # Fallback: create a basic entry
-            new_id = generate_random_id()
-            existing_ids = {group.get('id') for group in existing_groups}
-            while new_id in existing_ids:
-                new_id = generate_random_id()
-
-            return {
-                "id": new_id,
-                "questionEn": question,
-                "questionJp": "",
-                "count": 0
-            }
+        except Exception as json_error:
+            print(f"Failed to parse JSON response: {json_error}")
+            print(f"Skipping question: {question}")
+            return None
 
     except Exception as e:
         print(f"Error in AI grouping: {e}")
+        print(f"Skipping question: {question}")
         time.sleep(REQUEST_INTERVAL)  # Rate limiting even on error
-        new_id = generate_random_id()
-        existing_ids = {group.get('id') for group in existing_groups}
-        while new_id in existing_ids:
-            new_id = generate_random_id()
-
-        return {
-            "id": new_id,
-            "questionEn": question,
-            "questionJp": "",
-            "count": 0
-        }
+        return None
 
 def read_json(file_path):
     """Read JSON file and return its content"""
@@ -191,31 +166,34 @@ def write_json(file_path, data):
 
 def summarize_questions(days_ago=1):
     """
-    Summarize questions from the specified day's CSV file using Gemini AI
-
-    Args:
-        days_ago (int): Number of days ago to process (default: 1)
+    Summarize questions from the specified day's CSV file using Gemini
     """
-    # Determine the target date
-    target_date = (datetime.now() - timedelta(days=days_ago)).strftime('%Y-%m-%d')
-    input_file = os.path.join(OUTPUT_DIR, f'{target_date}.csv')
+    # Calculate target date
+    target_date = datetime.now() - timedelta(days=days_ago)
+    date_str = target_date.strftime('%Y-%m-%d')
+
+    input_file = os.path.join(OUTPUT_DIR, f'{date_str}.csv')
 
     # Check if input file exists
     if not os.path.exists(input_file):
-        print(f"No data found for {target_date}")
+        print(f"Input file not found: {input_file}")
         return
 
-    # Read questions from the input file
-    print(f"Reading questions from {input_file}")
+    # Read existing summary
+    existing_summary = read_json(SUMMARY_FILE)
+
+    # Read input CSV
+    import csv
+    questions = []
     with open(input_file, mode='r', encoding='utf-8') as file:
-        rows = [line.strip().split(',') for line in file.readlines()]
+        reader = csv.DictReader(file)
+        for row in reader:
+            questions.append(row['Question'])
 
-    # Extract questions (skip header)
-    questions = [row[2] for row in rows[1:] if len(row) > 2]
-    print(f"Found {len(questions)} questions")
+    print(f"Found {len(questions)} questions in {input_file}")
 
-    # Filter questions using AI
-    print("Filtering questions using Gemini AI...")
+    # Filter questions using Gemini
+    print("Filtering questions using Gemini...")
     general_questions = []
     for question in questions:
         if is_general_question(question):
@@ -225,49 +203,45 @@ def summarize_questions(days_ago=1):
 
     print(f"Filtered to {len(general_questions)} general questions")
 
-    # Count occurrences
-    question_counts = Counter(general_questions)
+    # Group questions using Gemini
+    print("Grouping questions using Gemini...")
+    question_groups = existing_summary.copy()
 
-    # Read existing summary data
-    summary_data = read_json(SUMMARY_FILE)
+    for question in general_questions:
+        print(f"Processing: {question}")
+        group = group_question(question, question_groups)
 
-    # Group questions using AI
-    print("Grouping questions using Gemini AI...")
-    updated_groups = {}
+        # Skip if grouping failed
+        if group is None:
+            continue
 
-    # Build existing groups dictionary using id as key
-    for group in summary_data:
-        # Add id field if it doesn't exist (for backward compatibility)
-        if 'id' not in group:
-            new_id = generate_random_id()
-            existing_ids = {g.get('id') for g in summary_data if 'id' in g}
-            while new_id in existing_ids:
-                new_id = generate_random_id()
-            group['id'] = new_id
-        updated_groups[group['id']] = group
+        # Find if this group already exists in our list
+        existing_group = None
+        for i, existing in enumerate(question_groups):
+            if existing.get('id') == group.get('id'):
+                existing_group = existing
+                break
 
-    # Process each unique question
-    for question, count in question_counts.items():
-        print(f"Processing: {question} (count: {count})")
-        grouped_question = group_question(question, summary_data)
-
-        key = grouped_question['id']
-        if key in updated_groups:
-            updated_groups[key]['count'] += count
+        if existing_group:
+            # Update count
+            existing_group['count'] += 1
         else:
-            grouped_question['count'] = count
-            updated_groups[key] = grouped_question
+            # Add new group
+            group['count'] = 1
+            question_groups.append(group)
 
-    # Convert to list and write to file
-    updated_summary = list(updated_groups.values())
-    write_json(SUMMARY_FILE, updated_summary)
+    # Save updated summary
+    write_json(SUMMARY_FILE, question_groups)
+    print(f"Summary updated for {date_str}")
+    print(f"Total question groups: {len(question_groups)}")
 
-    print(f"Summary updated for {target_date}")
-    print(f"Total question groups: {len(updated_summary)}")
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('days', type=int, nargs='?', default=1)
+def main():
+    parser = argparse.ArgumentParser(description='Summarize Twitch chat questions')
+    parser.add_argument('--days-ago', type=int, default=1,
+                        help='Number of days ago to analyze (default: 1)')
 
     args = parser.parse_args()
-    summarize_questions(args.days)
+    summarize_questions(args.days_ago)
+
+if __name__ == "__main__":
+    main()
