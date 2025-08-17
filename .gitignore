@@ -1,1 +1,9 @@
+# Python
 .venv/
+src/__pycache__/
+
+# Environment
+.env
+
+# Output
+output/*.csv
