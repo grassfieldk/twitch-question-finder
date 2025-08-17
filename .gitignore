@@ -7,3 +7,4 @@ src/__pycache__/
 
 # Output
 output/*.csv
+output/*.json
