@@ -73,8 +73,8 @@ def analyze_and_group_question(question, existing_groups):
 ```
 
 例:
-- "What are you eating?" → SKIP（その時々で変わる質問）
-- "音小さくない？" → SKIP（確認、または同意を求めるようなもの）
+- 「What are you eating?」「How are you?」「最近元気してる？」 → SKIP（その時々で回答が変わる質問）
+- 「Are you serious?」音小さくない？" → SKIP（質問ではない桃の、確認、または同意を求めるようなものなど）
 - 「日本人ですか？」「アメリカ人ですか？」→ {{"questionEn": "What is your nationality?", "questionJp": "国籍はなんですか？"}}
 - 「好きなアニメは？」「What anime do you like?」→ {{"questionEn": "What is your favorite anime?", "questionJp": "好きなアニメはなんですか？"}}
 
