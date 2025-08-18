@@ -122,6 +122,7 @@ def analyze_and_group_question(question, existing_groups):
             }
         except Exception as json_error:
             print(f"Failed to parse JSON response: {json_error}")
+            print(f"Gemini API Response: {result}")
             print(f"Skipping question: {question}")
             return None
 
