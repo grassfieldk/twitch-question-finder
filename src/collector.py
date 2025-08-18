@@ -9,7 +9,19 @@ load_dotenv()
 OUTPUT_DIR = './output'
 
 def is_question(message: str) -> bool:
-    return '?' in message or '？' in message
+    # Check for question marks
+    if '?' in message or '？' in message:
+        return True
+
+    # Check for question words at the beginning
+    message_lower = message.lower().strip()
+    question_words = ['what', 'where', 'which']
+
+    for word in question_words:
+        if message_lower.startswith(word + ' ') or message_lower == word:
+            return True
+
+    return False
 
 class Bot(commands.Bot):
     def __init__(self):
