@@ -19,6 +19,24 @@ model = genai.GenerativeModel("gemini-2.0-flash")
 
 # Rate limiting configuration (80% of Gemini 2.0 Flash limit: 15 RPM -> 12 RPM)
 REQUEST_INTERVAL = 5.0  # seconds between requests
+last_request_time = 0  # Track the last request time
+
+
+def wait_for_rate_limit():
+    """
+    Wait for rate limit if necessary. Only waits if less than REQUEST_INTERVAL
+    seconds have passed since the last request.
+    """
+    global last_request_time
+    current_time = time.time()
+
+    if last_request_time > 0:  # Skip on first request
+        time_since_last = current_time - last_request_time
+        if time_since_last < REQUEST_INTERVAL:
+            sleep_time = REQUEST_INTERVAL - time_since_last
+            time.sleep(sleep_time)
+
+    last_request_time = time.time()
 
 
 def generate_random_id():
@@ -82,8 +100,8 @@ def analyze_and_group_question(question, existing_groups):
 """
 
     try:
+        wait_for_rate_limit()  # Rate limiting before request
         response = model.generate_content(prompt)
-        time.sleep(REQUEST_INTERVAL)  # Rate limiting
         result = response.text.strip()
 
         # Check if we should skip this question
