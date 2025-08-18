@@ -188,14 +188,16 @@ def summarize_questions():
         print("Analyzing and grouping questions using Gemini...")
         question_groups = existing_summary.copy()
 
+        def print_result(result):
+            print(f"  Result: {result}")
+
         for question in questions:
             print(f"Processing: {question}")
             group = analyze_and_group_question(question, question_groups)
-            result = "Ignore"
 
             # Skip if analysis failed or question should be excluded
             if group is None:
-                result = "Ignore"
+                print_result("Ignore")
                 continue
 
             # Find if this group already exists in our list
@@ -208,14 +210,12 @@ def summarize_questions():
             if existing_group:
                 # Update count
                 existing_group["count"] += 1
-                result = {group.get("id")}
+                print_result({group.get("id")})
             else:
                 # Add new group
                 group["count"] = 1
                 question_groups.append(group)
-                result = "New"
-
-        print(result)
+                print_result("New")
 
         # Update existing_summary for next file
         existing_summary = question_groups
