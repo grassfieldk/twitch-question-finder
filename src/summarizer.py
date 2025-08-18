@@ -138,16 +138,16 @@ def analyze_and_group_question(question, existing_groups):
                 "questionJp": parsed.get("questionJp", ""),
                 "count": 0,
             }
-        except Exception as json_error:
-            print(f"Failed to parse JSON response: {json_error}")
-            print(f"Gemini API Response: {result}")
-            print(f"Skipping question: {question}")
+        except Exception:
+        # except Exception as json_error:
+            # print(f"Failed to parse JSON response: {json_error}")
+            # print(f"Gemini API Response: {result}")
             return None
 
     except Exception as e:
         print(f"Error in AI analysis: {e}")
         print(f"Skipping question: {question}")
-        time.sleep(REQUEST_INTERVAL)  # Rate limiting even on error
+        # No need for rate limiting on error since we didn't make a successful request
         return None
 
 
