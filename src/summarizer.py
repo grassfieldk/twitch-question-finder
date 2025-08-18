@@ -179,7 +179,7 @@ def summarize_questions():
         with open(input_file, mode="r", encoding="utf-8") as file:
             reader = csv.DictReader(file)
             for row in reader:
-                questions.append(row["Question"])
+                questions.append(row["Message"])
 
         print(f"Found {len(questions)} questions in {os.path.basename(input_file)}")
 
