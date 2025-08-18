@@ -3,7 +3,7 @@ import json
 import argparse
 import secrets
 import time
-from datetime import datetime, timedelta
+import glob
 import google.generativeai as genai
 from dotenv import load_dotenv
 
@@ -43,6 +43,7 @@ def is_general_question(question):
 - "What are you eating?" → NO（その時々で変わる質問）
 - "好きなアニメは？" → YES（個人の基本的な好みに関する質問）
 - "これなんてゲーム？" → NO（その時々で変わる質問）
+- "音小さくない？" → NO（確認、または同意を求めるようなもの）
 
 判定:
 """
@@ -164,84 +165,97 @@ def write_json(file_path, data):
     with open(file_path, mode='w', encoding='utf-8') as file:
         json.dump(data, file, ensure_ascii=False, indent=2)
 
-def summarize_questions(days_ago=1):
+def summarize_questions():
     """
-    Summarize questions from the specified day's CSV file using Gemini
+    Summarize questions from all unprocessed CSV files in the output directory
     """
-    # Calculate target date
-    target_date = datetime.now() - timedelta(days=days_ago)
-    date_str = target_date.strftime('%Y-%m-%d')
+    # Find all CSV files matching the date pattern (yyyy-mm-dd.csv)
+    csv_pattern = os.path.join(OUTPUT_DIR, '????-??-??.csv')
+    unprocessed_files = glob.glob(csv_pattern)
 
-    input_file = os.path.join(OUTPUT_DIR, f'{date_str}.csv')
-
-    # Check if input file exists
-    if not os.path.exists(input_file):
-        print(f"Input file not found: {input_file}")
+    if not unprocessed_files:
+        print("No unprocessed CSV files found")
         return
+
+    print(f"Found {len(unprocessed_files)} unprocessed CSV files")
 
     # Read existing summary
     existing_summary = read_json(SUMMARY_FILE)
 
-    # Read input CSV
-    import csv
-    questions = []
-    with open(input_file, mode='r', encoding='utf-8') as file:
-        reader = csv.DictReader(file)
-        for row in reader:
-            questions.append(row['Question'])
+    # Process each CSV file
+    for input_file in unprocessed_files:
+        print(f"\nProcessing: {input_file}")
 
-    print(f"Found {len(questions)} questions in {input_file}")
-
-    # Filter questions using Gemini
-    print("Filtering questions using Gemini...")
-    general_questions = []
-    for question in questions:
-        if is_general_question(question):
-            general_questions.append(question)
-        else:
-            print(f"Excluded: {question}")
-
-    print(f"Filtered to {len(general_questions)} general questions")
-
-    # Group questions using Gemini
-    print("Grouping questions using Gemini...")
-    question_groups = existing_summary.copy()
-
-    for question in general_questions:
-        print(f"Processing: {question}")
-        group = group_question(question, question_groups)
-
-        # Skip if grouping failed
-        if group is None:
+        # Check if input file exists
+        if not os.path.exists(input_file):
+            print(f"Input file not found: {input_file}")
             continue
 
-        # Find if this group already exists in our list
-        existing_group = None
-        for i, existing in enumerate(question_groups):
-            if existing.get('id') == group.get('id'):
-                existing_group = existing
-                break
+        # Read input CSV
+        import csv
+        questions = []
+        with open(input_file, mode='r', encoding='utf-8') as file:
+            reader = csv.DictReader(file)
+            for row in reader:
+                questions.append(row['Question'])
 
-        if existing_group:
-            # Update count
-            existing_group['count'] += 1
-        else:
-            # Add new group
-            group['count'] = 1
-            question_groups.append(group)
+        print(f"Found {len(questions)} questions in {os.path.basename(input_file)}")
+
+        # Filter questions using Gemini
+        print("Filtering questions using Gemini...")
+        general_questions = []
+        for question in questions:
+            if is_general_question(question):
+                general_questions.append(question)
+            else:
+                print(f"Excluded: {question}")
+
+        print(f"Filtered to {len(general_questions)} general questions")
+
+        # Group questions using Gemini
+        print("Grouping questions using Gemini...")
+        question_groups = existing_summary.copy()
+
+        for question in general_questions:
+            print(f"Processing: {question}")
+            group = group_question(question, question_groups)
+
+            # Skip if grouping failed
+            if group is None:
+                continue
+
+            # Find if this group already exists in our list
+            existing_group = None
+            for i, existing in enumerate(question_groups):
+                if existing.get('id') == group.get('id'):
+                    existing_group = existing
+                    break
+
+            if existing_group:
+                # Update count
+                existing_group['count'] += 1
+            else:
+                # Add new group
+                group['count'] = 1
+                question_groups.append(group)
+
+        # Update existing_summary for next file
+        existing_summary = question_groups
+
+        # Mark this file as processed by renaming it
+        processed_filename = input_file.replace('.csv', '_.csv')
+        os.rename(input_file, processed_filename)
+        print(f"Marked as processed: {os.path.basename(processed_filename)}")
 
     # Save updated summary
     write_json(SUMMARY_FILE, question_groups)
-    print(f"Summary updated for {date_str}")
+    print("\nSummary updated")
     print(f"Total question groups: {len(question_groups)}")
 
 def main():
     parser = argparse.ArgumentParser(description='Summarize Twitch chat questions')
-    parser.add_argument('--days-ago', type=int, default=1,
-                        help='Number of days ago to analyze (default: 1)')
-
-    args = parser.parse_args()
-    summarize_questions(args.days_ago)
+    parser.parse_args()
+    summarize_questions()
 
 if __name__ == "__main__":
     main()
