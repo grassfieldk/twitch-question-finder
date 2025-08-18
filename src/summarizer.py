@@ -220,15 +220,14 @@ def summarize_questions():
         # Update existing_summary for next file
         existing_summary = question_groups
 
+        # Save updated summary after processing each file
+        write_json(SUMMARY_FILE, question_groups)
+        print(f"Summary updated after processing: {os.path.basename(input_file)}")
+
         # Mark this file as processed by renaming it
         processed_filename = input_file.replace(".csv", "_.csv")
         os.rename(input_file, processed_filename)
         print(f"Marked as processed: {os.path.basename(processed_filename)}")
-
-    # Save updated summary
-    write_json(SUMMARY_FILE, question_groups)
-    print("\nSummary updated")
-    print(f"Total question groups: {len(question_groups)}")
 
 
 def main():
