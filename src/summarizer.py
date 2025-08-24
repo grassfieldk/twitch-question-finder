@@ -61,22 +61,29 @@ def analyze_and_group_question(question, existing_groups):
 以下の質問を分析してください:
 質問: "{question}"
 
-まず、この質問が以下の条件を満たすかどうかを判定してください:
-1. 一般的な質問である（個人的な基本情報について聞いている）
-2. 回答がある程度固定される質問である
-3. FAQ（よくある質問）として適している
-
+まず、この質問が以下の条件を満たすかどうかを判定してください。
 条件を満たさない場合は "SKIP" と回答してください。
 
-条件を満たす場合は、既存の質問グループと比較して、同じ意味の質問があるかどうかを判定してください。
+条件:
+- 個人に紐づく一般的な質問である（個人的な基本情報について聞いている）
+- 回答がある程度固定される質問である
+- 個人ウェブサイトに掲載する FAQ（よくある質問）として適している
+
+除外（SKIP）基準:
+- 公序良俗に反する質問（例: 「何カップですか？」「好きな体位は？」）
+- デリケートな質問（例: 「どの党を支持してる？」「社会主義は悪だと思う？」）
+- 一時的な話題（例: 今年の冬は何をする予定？」）
+- 個人に紐づかない一般的な質問（例: 「東京都ニューヨークの時差は何時間？」「Is Japanese language difficult to learn?」）
+
+条件を満たす場合は、既存の質問グループと比較して同じ意味の質問があるかどうかを判定してください。
 
 既存の質問グループ:
 {existing_questions_str}
 
 判定基準:
-1. 言語が違うだけで同じ内容の質問（例: 「日本人ですか？」と「Are you Japanese?」）
-2. 言い回しが違うだけで同じ内容の質問（例: 「国籍は？」と「What is your nationality?」）
-3. 質問内容は異なるが同様の回答を引き出す質問（例: 「日本人ですか？」と「アメリカ人ですか？」→どちらも一般化すると「国籍はどこですか？」）
+- 言語が違うだけで同じ内容（例: 「日本人ですか？」と「Are you Japanese?」）
+- 言い回しが違うだけで同じ内容（例: 「国籍は？」と「What is your nationality?」）
+- 質問内容は異なるが同様の回答を引き出すもの（例: 「日本人ですか？」と「アメリカ人ですか？」→どちらも一般化すると「国籍はどこですか？」）
 
 回答形式:
 - 条件を満たさない場合: "SKIP"
@@ -92,7 +99,7 @@ def analyze_and_group_question(question, existing_groups):
 
 例:
 - 「What are you eating?」「How are you?」「最近元気してる？」 → SKIP（その時々で回答が変わる質問）
-- 「Are you serious?」音小さくない？" → SKIP（質問ではない桃の、確認、または同意を求めるようなものなど）
+- 「Are you serious?」「音小さくない？」" → SKIP（質問ではないもの、確認、同意を求めるようなものなど）
 - 「日本人ですか？」「アメリカ人ですか？」→ {{"questionEn": "What is your nationality?", "questionJp": "国籍はなんですか？"}}
 - 「好きなアニメは？」「What anime do you like?」→ {{"questionEn": "What is your favorite anime?", "questionJp": "好きなアニメはなんですか？"}}
 
@@ -139,7 +146,7 @@ def analyze_and_group_question(question, existing_groups):
                 "count": 0,
             }
         except Exception:
-        # except Exception as json_error:
+            # except Exception as json_error:
             # print(f"Failed to parse JSON response: {json_error}")
             # print(f"Gemini API Response: {result}")
             return None
